@@ -17748,8 +17748,41 @@ after days unused, which for now is only logged (#4186). A watcher runs once eac
 and costs the call nothing: it writes `would-have-held` to `events.jsonl` for a first change with no
 pass, reads git status after every command mod-kit's reader cannot call read only (a script, a tool,
 a git command that changes files) and logs each changed or new file with no pass once, as
-`unseen-change`, and logs a small edit that grows past 3 files or 30 changed lines. It refuses
-nothing; #4185 turns the refusal on. What it still does not see is in `docs/mods-design.md`, "The
+`unseen-change`, and logs a small edit that grows past 3 files or 30 changed lines. The watcher
+refuses nothing. Since #4185 the refusal comes ahead of the call (`hooks/first-change.ts`): an
+Edit, Write, NotebookEdit, MultiEdit or Bash call that would change a file with no pass, with a
+pass that has ended, or outside a notes or docs exemption does not run. The refusal says the ways
+through (offer and claim, claim an offer already answered, declare an exemption; release the offer
+where nobody is at the prompt; for an agent, claim under its dispatch or build nothing and hand
+both versions back) and writes one `held` line a session for a subject, a reason and a tool. Never
+refused, each written down in its place: an agent in a linked worktree on no branch, a branch
+ending `-throwaway`, a repository whose main working tree is under a system temp folder (all three
+`not-judged`), a tool that names a path and is not one of those five (judged once it has returned),
+a call the hook cannot judge (`unjudged`, with the failure said: a command that may change files
+behind a `cd` mod-kit could not follow, a `git push` it cannot place, or a call made while scope
+modes is loaded and cannot say whether the Mac is asleep), and a session while the Mac is asleep
+(`let-through`). What an agent built in a linked worktree on no branch is not pushed under no
+pass: a `git push` from such a worktree, or from one an agent's change was let through in that has
+since been put on a branch, is refused while it has no pass (`why: push-unpassed`). The guard
+keeps that of the worktree, by its path and when git made it, so a worktree made again at the same
+path is not held for what was built in the one before it. A push a
+script runs, or one naming those commits from another checkout, is not seen.
+`CLAUDE_BIGGER_IS_BETTER_OFF`, set where a session starts (in its environment or a settings
+file's `env` block), switches the refusal at the first change off for that session alone. It is
+read once, at the start, and set or taken away later changes nothing in that session; a session
+started from an off one inherits it and is off too. The start writes a `switched-off` line and says
+so, the watcher still writes what it would have held, and the weekly line counts the session
+starts it was set in. At the first session start on each Mac the guard gives a pass to every job
+already under way (a branch with commits its default branch lacks, or an open pull request) and
+says how many. While that seeding is under way, for up to 10 minutes, a change held only for the
+lack of a pass is let through (`let-through`, `why: baseline-seeding`). The review script
+counts those beside the ones let through while asleep ("Let through where it would have held");
+the weekly line counts neither. At each start
+with somebody at the prompt it names, once, the sessions open since before it arrived, which do
+not load it until they are restarted. `tests/test-bigger-is-better-proofs.sh` runs each refusing
+path once on the real Claude Code, in a headless session with a stand in model; what it showed is
+in `docs/mods-design.md`, "What was measured of the refusing paths". What the watcher still does
+not see is in `docs/mods-design.md`, "The
 watcher reads what a command changed (#4206)". An end waits for the watcher (#4333): a call not yet
 judged when a session ends is judged by the end itself, because the timer behind it never fires in
 a process that has gone, and the end waits for that judgment for at most 1 second of the 1.5 Claude
@@ -17850,7 +17883,9 @@ pass ended by a merge, or gh listing the branch's pull request as merged, the br
 it on included) or the is it live card says live, never on the session's word.
 `mcp__bigger-is-better__release` takes a stored offer's id and passes the version asked for only
 where nobody can answer: the session start said nobody is at the prompt, or scope modes says asleep
-or away (scope modes not loaded reads as home and awake). A release is a pass of kind `released` and
+(scope modes not loaded reads as home and awake). Scope modes saying away passes nothing at the
+prompt since #4185, because a session's own command can set it, until #5019 has scope modes take
+that switch from Dan alone. A release is a pass of kind `released` and
 a `released` line in `decisions.jsonl`, never a pick, and the offer stays pending. What is owed is
 listed to Dan at every session start in that repository until he answers, and noted for the morning
 report while he is asleep. A patch whose checkout has no GitHub remote is told to him once, then
@@ -18135,8 +18170,8 @@ record from the sealed file with the skill's own `design_file.py --how-far`, che
 pick the offer holds, and writes the pass with the claim tool's code, showing Dan the claim's line,
 so the build of a settled design is not asked for two versions again. It binds nothing when the file
 is not as `make-settled.py` wrote it, records no round, names an offer holding no pick of his in
-this session, or says one direction where the offer holds the other. `make-settled.py` warns when a
-design records neither a round nor a reason it had none, and #4185 turns that into a refusal.
+this session, or says one direction where the offer holds the other. `make-settled.py` refuses a
+spec that records neither a round nor a reason it had none, and writes nothing (#4185).
 `tests/test-bigger-is-better-design-rounds.sh` runs the tool's reading against the real
 `make-settled.py` and `design_file.py`.
 
