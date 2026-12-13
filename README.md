@@ -11315,6 +11315,54 @@ whenever they find a `claude`. A daily run, `.github/workflows/mods-on-newest-cl
 the mods on the newest release instead; it never runs on a push or a pull request, so a release that
 breaks a mod turns nobody's pull request red. Details under "Mods" below.
 
+### Tests tied to the real date
+
+A test that pins a clock and then reads the real one passes on every pull request until the real
+date moves off the pin, then turns main red with no commit to blame (#4985). Two checks find one
+while the change is fresh (#4987):
+
+- `tools/test-clock-mix.sh`, a whole tree scan, fails a shell suite that makes the same call twice in
+  one case, once with a clock setting pinned to a fixed moment and once without it
+  (`tools/clock-mix.py` says exactly what counts).
+- `.github/workflows/shifted-clock.yml` runs every suite each night with the clock moved: a year
+  ahead on one night and a day behind on the next, by the date, so a test tied to the date fails
+  within two nights of merging, whichever way its fault runs. The suites are dealt into parts by the
+  runner's own deal, as the pull request checks deal them, and each part runs its share through
+  `tools/shifted-clock.sh`, which builds a pinned libfaketime, with a small stand in put before it
+  that makes node read file times through `stat`, which the preload shifts, places both under
+  `/usr/lib`, where AppArmor lets the programs it confines (`hostname`, `locale`) load them, proves
+  the shift reaches every clock the suites read and loads into those programs before running any,
+  and runs each suite that failed again at the real
+  clock, first under the same preload and then without it, so a suite failing on the preload's own
+  cost is not named as tied to the date. Each part checks out the whole history, as the pull request
+  checks do, so the drafts gate's cost cases are held to a share over the reference gate, which runs
+  under the same preload. The runner times every suite on `/proc/uptime` (`payload/hooks/lib/run-clock.sh`), which
+  no preload moves, because bash's own clock reads real for a process's first seconds under the
+  preload and shifted after (#4987). The
+  run's summary says which failures are tied to the date, which to the preload, which fail on any clock, and which suites
+  were stopped at a time limit. The preload makes every suite about twice as slow, so the night sets
+  `SUITE_WALL_SCALE` to 2, which doubles each suite's own limit exactly, in that run alone, so a
+  limit stays in proportion to the suite it bounds: a suite that arms the default runs under twice the default, one that arms its own
+  number under twice that number, one that arms 0 still has none, the sync suite's `SUITE_TIMEOUT`
+  and stall limit are doubled inside it, and the cost ceiling judges half of the doubled default. A night on main that fails opens one issue for Dan, or comments on the one already
+  open, naming each suite as its part did (`.github/workflows/shifted-clock-report.yml`, which runs
+  once the night's run ends, and `tools/report-shifted-clock.sh`); a part that died before its
+  suites is named from the run's own list of jobs, and a clean night posts nothing. A night that did
+  not run is said on the same issue by the daily `mods-on-newest-claude-code.yml`, whose schedule
+  does not depend on this one: it judges the latest night the shifted clock schedule names that is
+  at least an hour old, read from that workflow file, so one missed night is said at its next run
+  that day. Every suite runs
+  only on the schedule or by hand, never on a push or a pull request. A pull request that changes the
+  workflow or `tools/shifted-clock.sh` gets its probe job alone: libfaketime built on the runner
+  image, the probe each way, and the two suites #4987 named run at each shift
+  (`tools/shifted-clock.sh suites`). That check must stay out of any list of required checks, since
+  the path filter skips it on every other pull request. By hand: `gh workflow run shifted-clock.yml`,
+  with `-f direction='a day behind'` (or `'a year ahead'`) to choose the direction, and
+  `--ref <branch>` to run a branch's copy once any run has made GitHub know the workflow.
+
+A suite that needs the real date reads it through a setting it can be handed (a clock seam), never
+through an exemption from either check.
+
 ### Proving a check would notice
 
 A guard is only real once it has been seen to fail. That was done by hand here, by editing a
@@ -12631,7 +12679,8 @@ execve), by the rule `hooks/lib/recorded-pid.sh` holds for every check of a reco
 (claude-config#1909). The limit is
 `SUITE_WALL_DEFAULT`, one number for every suite, derived and dated in DESIGN.md's measured numbers
 table from the slowest suite that takes it, and overridden for one run by `SUITE_WALL_TIMEOUT`,
-which set to 0 turns the deadline off. `tests/test-claude-sync.sh` is the one suite with a limit of
+which set to 0 turns the deadline off. `SUITE_WALL_SCALE`, a whole number above zero, multiplies
+whatever limit a suite arms for one run, and anything else refuses the run. `tests/test-claude-sync.sh` is the one suite with a limit of
 its own, its `SUITE_TIMEOUT` plus a margin, because a healthy run of it on a loaded Mac outlasts the
 shared default. A suite that does not arm it is a failure in `test-suite-deadline.sh`, which scans
 the suites the runner runs, so the next suite added cannot quietly have no bound
@@ -18350,8 +18399,11 @@ run (`BIB_PROOFS_MUST_MEASURE=1`), and a failing proof names bigger-is-better am
 mods. A passing day posts
 nothing. A failing day opens one issue (labels `priority-p1`, `bug`, `mods`, milestone Ungrouped)
 naming the version and the failing mods, or, while that issue is open, comments on it instead
-(`tools/report-mods-on-newest-claude-code.sh`). Only the job that posts has write access, and it
-runs no Claude Code. A run that dies before reporting is red in the Actions tab, and GitHub emails
+(`tools/report-mods-on-newest-claude-code.sh`, which finds the open issue through
+`tools/lib/nightly-issue.sh`, shared with the shifted clock report). Only the job that posts has
+write access, and it runs no Claude Code. Its last step also says when the nightly run at a shifted
+clock has missed a night (`tools/report-shifted-clock.sh absent`, with
+`actions: read` to list that workflow's runs). A run that dies before reporting is red in the Actions tab, and GitHub emails
 whoever last changed its schedule. Nothing else notices a run that never starts: the list of runs
 (`gh run list --workflow mods-on-newest-claude-code.yml`) shows one a day while it is alive.
 
