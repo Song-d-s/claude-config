@@ -1489,7 +1489,7 @@ PY
   fi
 
   cat > "$T/cost.py" <<'PY'
-import json, math, os, re, resource, statistics, subprocess, sys, tempfile, time
+import importlib.util, json, math, os, re, resource, statistics, subprocess, sys, tempfile, time
 hook, cs = sys.argv[1], sys.argv[2]
 # The limit is a number of units, or a line by the runner's speed (#3863), written
 # line:<headroom>:<seconds>:<units>:<fastest unit>: a judgement on a runner whose unit is u may take
@@ -1543,35 +1543,16 @@ def ceiling_at(unit):
     return unit_ceiling_at(unit)
 # --line <command line> judges that line instead of claude-sync lessons (#2918).
 line = sys.argv[5] if sys.argv[4] == "--line" else " ; ".join("%s lesson %s" % (cs, l) for l in sys.argv[4:])
-# The yardstick is a fixed workload sharing no code and no input with the gate (#2918, Dan's decision
-# of 2026-11-15): it cuts a made up shell-like text into tokens with a pattern, counts them in a dict
-# through a small function, and walks each line's quotes with str.find, the kinds of work the gate
-# does, so a slower machine or Python slows both alike. It was the gate's own reader reading
-# claude-sync, which a cut to that reader shrank along with the gate (a 6% cut read as 5% dearer),
-# and which grew whenever claude-sync did. One unit took 0.095 s of processor time on the personal
-# MacBook on 2026-11-15.
-WORDS = ("alpha", "beta", "gamma", "delta", "eps", "zeta", "theta", "iota", "kappa", "lambda", "mu")
-LINES = []
-for i in range(2400):
-    a, b, c, d = (WORDS[(i * k) % len(WORDS)] for k in (1, 3, 5, 7))
-    LINES.append("%s_%d \"%s ${%s}\" | %s=%d; %s '%s' # %s %d" % (a, i % 97, b, c, d, i, a, c, b, i * 7))
-TOKEN = re.compile(r"\"[^\"]*\"|'[^']*'|\$\{?\w+\}?|[A-Za-z_]\w*=|\w+|[|;&#]")
-def keep(tok, seen):
-    k = tok[:3]
-    seen[k] = seen.get(k, 0) + 1
-    return len(tok)
+# The yardstick (#2918) has one home, lib/gate-yardstick.py, named by SLACK_GATE_YARDSTICK, which
+# says why it is the workload it is; the scripts suite's budget row reads it too (#4991).
+try:
+    spec = importlib.util.spec_from_file_location("gate_yardstick", os.environ["SLACK_GATE_YARDSTICK"])
+    ys = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ys)
+except Exception as e:
+    print("the yardstick could not be loaded from SLACK_GATE_YARDSTICK (%r): %s" % (os.environ.get("SLACK_GATE_YARDSTICK"), e)); sys.exit()
 def yard():
-    t = time.process_time()
-    seen, total = {}, 0
-    for _ in range(10):
-        for text in LINES:
-            for m in TOKEN.finditer(text):
-                total += keep(m.group(0), seen)
-            q = text.find('"')
-            while q >= 0:
-                q = text.find('"', q + 1)
-            total += len(text.split()) + (text.rfind("#") > 0)
-    return time.process_time() - t
+    return ys.sample(time.process_time)
 # SLACK_GATE_COST_REPLAY names a doctored record to judge in place of the gate (#3170): a JSON list
 # of judgements, each with its "units", what the cache "said" of it and, for a refusal, its "exit"
 # and "stderr". With it set no gate is run and no yardstick is timed (the code sets the unit to one
@@ -1628,9 +1609,7 @@ def payload_for(command):
     return json.dumps({"session_id": "s", "transcript_path": "/tmp/t.jsonl", "cwd": "/", "permission_mode": "auto",
                        "hook_event_name": "PreToolUse", "tool_name": "Bash",
                        "tool_input": {"command": command, "description": "d"}, "tool_use_id": "t"})
-PAYLOAD = json.dumps({"session_id": "s", "transcript_path": "/tmp/t.jsonl", "cwd": "/", "permission_mode": "auto",
-                      "hook_event_name": "PreToolUse", "tool_name": "Bash",
-                      "tool_input": {"command": line, "description": "d"}, "tool_use_id": "t"})
+PAYLOAD = payload_for(line)
 # One judgement is one sample, and one sample cannot be told from noise (L656, L395): on a CI runner
 # one reading of 12.5 crossed a ceiling of 12 that the personal MacBook measures at 10.8 (#2915). So
 # a judgement past the ceiling is measured again, up to three in all, and the least is judged, each
@@ -2085,7 +2064,7 @@ print("ok" if not off else "the limit a case falls back to with no reference gat
 PY
 )"
   check "with no reference gate a case is held to the very limit its records print as by the unit limit alone (#4054)" "$one_limit"
-  export SLACK_GATE_COST_LOG="$T/cost.log"
+  export SLACK_GATE_COST_LOG="$T/cost.log" SLACK_GATE_YARDSTICK="$DIR/lib/gate-yardstick.py"
   # The reference gate's tree (cost_reference above), unpacked once from whichever checkout holds
   # the commit: this one, or the clone claude-sync is read from where the suite runs installed.
   ref_commit="$(cost_reference commit)"

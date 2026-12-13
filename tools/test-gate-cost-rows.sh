@@ -241,6 +241,53 @@ check "#4370 rows reads the budget note and the long lines note" "$([ "$rc" = 0 
 has "#4370 the budget note is a row held to the budget it names" "$(printf 'other-suites.txt\tbudget-test-pr-review\t11\t6.710\t6.710\t')" "$out"
 has "#4370 the long lines note gives the row of its first shortcut" "$(printf 'other-suites.txt\tlong-lines-outside\t0.513\t0.423\t0.423\t')" "$out"
 has "#4370 and of its second" "$(printf 'other-suites.txt\tlong-lines-binds\t0.362\t0.339\t0.339\t')" "$out"
+# Since #4991 the budget note also times a yardstick by the wall clock, before and after the
+# judgement, and names what one sample of it takes on the personal MacBook. The row is then the
+# judgement's seconds over the median sample, held to the budget over the MacBook's sample: the
+# share of the budget the same work would take there. The fixture's figures are made up, not
+# measured, so the share is 0.500: 13.2 s over a median of 0.24 s is 55.0 units, and 11 s over 0.1
+# s is 110.0.
+YARD_NOTE='          note: drafts gate budget on Linux, judging bash payload/hooks/test-pr-review.sh: 13.200 s of the 11 second budget (120 percent), 9.000 s of processor time; yardstick 8 wall samples 0.2300, 0.2400, 0.2500, 0.2400, 0.2600, 0.2400, 0.2300, 0.2500, at 0.1000 s a sample on the personal MacBook, so 50 percent of the budget there (#4328)'
+printf '%s\n' "$YARD_NOTE" > "$WORK/yard-note.txt"
+out="$(python3 -B "$TOOL" rows "$WORK/yard-note.txt" 2>&1)"; rc=$?
+has "#4991 a budget note with a yardstick is a row of units of the median sample, held to the budget in the MacBook's samples" "$(printf 'yard-note.txt\tbudget-test-pr-review\t110.000\t55.000\t55.000\t')" "$out"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-note.txt" 2>&1)"; rc=$?
+check "#4991 its share is the judgement's units over the budget's, 55.0 of 110.0" "$([ "$rc" = 0 ] && [ "$out" = "$(printf 'budget-test-pr-review\t0.500\twithin')" ] && echo ok || echo "exit $rc: $out")"
+# The same work on a runner twice as slow: twice the seconds and every sample twice as long.
+YARD_SLOW="${YARD_NOTE/13.200 s/26.400 s}"
+YARD_SLOW="${YARD_SLOW/0.2300, 0.2400, 0.2500, 0.2400, 0.2600, 0.2400, 0.2300, 0.2500/0.4600, 0.4800, 0.5000, 0.4800, 0.5200, 0.4800, 0.4600, 0.5000}"
+printf '%s\n' "$YARD_SLOW" > "$WORK/yard-slow.txt"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-slow.txt" 2>&1)"; rc=$?
+check "#4991 the same judgement on a runner twice as slow has the same share, so runner speed alone moves no verdict" "$([ "$rc" = 0 ] && [ "$out" = "$(printf 'budget-test-pr-review\t0.500\twithin')" ] && echo ok || echo "exit $rc: $out")"
+# Twice the seconds on the same runner is twice the share: the yardstick cancels speed, not cost.
+printf '%s\n' "${YARD_NOTE/13.200 s/26.400 s}" > "$WORK/yard-dear.txt"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-dear.txt" 2>&1)"
+check "#4991 a judgement twice as dear on the same runner has twice the share" "$([ "$out" = "$(printf 'budget-test-pr-review\t1.000\twithin')" ] && echo ok || echo "$out")"
+# A yardstick that cannot place a limit gives no share, never one of zero or of the raw seconds, and
+# shares exits 4 naming it, so the walk over main's runs says the reader failed on that run rather
+# than reading it as a run with one row fewer. The two notes below are what the scripts suite
+# prints when its samples' median took no time and when it timed none.
+printf '%s\n' "${YARD_NOTE/yardstick 8 wall samples/yardstick 7 wall samples}" > "$WORK/yard-count.txt"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-count.txt" 2>&1)"; rc=$?
+check "#4991 a note whose sample count is not the samples it lists gives no share, says why and exits 4" "$([ "$rc" = 4 ] && [[ "$out" != *"budget-test-pr-review"$'\t'* ]] && [[ "$out" == *"budget-test-pr-review"*"says 7 yardstick samples and lists 8"* ]] && echo ok || echo "exit $rc: $out")"
+YARD_ZERO="${YARD_NOTE/0.2300, 0.2400, 0.2500, 0.2400, 0.2600, 0.2400, 0.2300, 0.2500/0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000}"
+printf '%s\n' "${YARD_ZERO/so 50 percent/so no percent}" > "$WORK/yard-zero.txt"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-zero.txt" 2>&1)"; rc=$?
+check "#4991 a note whose median sample took no time, as the suite prints it, gives no share, says why and exits 4" "$([ "$rc" = 4 ] && [[ "$out" != *"budget-test-pr-review"$'\t'* ]] && [[ "$out" == *"budget-test-pr-review"*"no time"* ]] && echo ok || echo "exit $rc: $out")"
+YARD_NONE="${YARD_NOTE/yardstick 8 wall samples 0.2300, 0.2400, 0.2500, 0.2400, 0.2600, 0.2400, 0.2300, 0.2500/yardstick 0 wall samples none}"
+printf '%s\n' "${YARD_NONE/so 50 percent/so no percent}" > "$WORK/yard-none.txt"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-none.txt" 2>&1)"; rc=$?
+check "#4991 a note that timed no yardstick sample, as the suite prints it, gives no share, says why and exits 4" "$([ "$rc" = 4 ] && [[ "$out" != *"budget-test-pr-review"$'\t'* ]] && [[ "$out" == *"budget-test-pr-review"*"no time"* ]] && echo ok || echo "exit $rc: $out")"
+# A budget note the reader cannot read at all fails the same way and is still handed on whole, so
+# it never vanishes from a run.
+YARD_ODD="${YARD_NOTE/so 50 percent/so most of the budget}"
+printf '%s\n' "$YARD_ODD" > "$WORK/yard-odd.txt"
+out="$(python3 -B "$TOOL" shares "$WORK/yard-odd.txt" 2>&1)"; rc=$?
+check "#4991 a budget note the reader cannot read gives no share, names the note and exits 4" "$([ "$rc" = 4 ] && [[ "$out" == *"budget-test-pr-review"*"cannot be read"* ]] && [[ "$out" != *"holds no drafts gate cost line"* ]] && echo ok || echo "exit $rc: $out")"
+out="$(python3 -B "$TOOL" keep "$WORK/yard-odd.txt" 2>&1)"; rc=$?
+check "#4991 keep hands on a budget note it cannot read, whole, for the walk to fail on" "$([ "$rc" = 0 ] && [ "$out" = "$YARD_ODD" ] && echo ok || echo "exit $rc: $out")"
+out="$(python3 -B "$TOOL" keep "$WORK/yard-note.txt" 2>&1)"
+check "#4991 keep hands on the budget note with its yardstick whole" "$([ "$out" = "$YARD_NOTE" ] && echo ok || echo "printed: $out")"
 printf '%s\n' "$LONG_OLD" > "$WORK/long-old.txt"
 out="$(python3 -B "$TOOL" rows "$WORK/long-old.txt" 2>&1)"
 has "#4370 a long lines note that prints no limit gives its rows without one" "$(printf 'long-old.txt\tlong-lines-binds\t-\t0.339\t')" "$out"

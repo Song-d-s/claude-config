@@ -56,7 +56,10 @@ left out of the counts and exits 1 too. The counts of the records it could judge
 
 Every drafts gate suite's cost rows are read (#4370), not the main suite's alone: the scripts suite's
 `drafts gate budget on <OS>, judging bash <command>: <seconds> s of the <budget> second budget ...
-(#4328)` is a row named budget-<the command's file name>, held to that budget, and the runners
+(#4328)` is a row named budget-<the command's file name>, held to that budget; where the note goes
+on with `; yardstick <n> wall samples <samples>, at <s> s a sample on the personal MacBook, ...`
+(#4991) the row is the seconds over the median sample, held to the budget over <s>, and a note whose
+samples cannot place that limit gives no share and says why. The runners
 suite's `long lines (#4427): ...` note gives two rows, long-lines-outside and long-lines-binds,
 each held to the limit it prints; what the note says after the second limit (since #4816, how many
 readings each figure is the median of and what each part of sh_binds cost) is not read. A record
@@ -76,7 +79,9 @@ holding none, a code of its own so that a crash, which Python exits 1 on, is nev
 prints, for one run, each row's first reading over the limit that run was held to, to three places,
 and which way it is held, one row a line ("case<TAB>share<TAB>within|past"); a row whose cache was
 never filled (its first reading is of another case) has "unfilled" for its share, and a row
-printed twice in the run or one with no limit has no line. The main suite's cost lines, where its
+printed twice in the run or one with no limit has no line. A budget note it cannot read, or whose
+yardstick cannot place a limit, has no line either, is named on stderr, and makes it exit 4 once
+the other rows are printed. The main suite's cost lines, where its
 log shows them, stand in for its two notes, never for another suite's note. judge holds every row
 to THE ONE RULE (#4370, #4619) over lines of "run<TAB>case<TAB>share<TAB>within|past", newest run
 first, a run with no row at all being its name alone on a line: the middle share of the newest
@@ -107,7 +112,11 @@ COLD_NOTE = re.compile(r"drafts gate on \S+, bash tests/test-claude-sync\.sh(?: 
 COSTS_NOTE = re.compile(r"drafts gate costs on \S+[^:]*: (.*) \(#3170\)$")
 ENTRY = re.compile(r"^([a-z][a-z-]*) (" + NUM + r") \((.*)\)$")
 MARK = "cost measured (#2918): "
-BUDGET_NOTE = re.compile(r"drafts gate budget on \S+, judging bash (\S+): (" + NUM + r") s of the ([0-9]+) second budget \([0-9]+ percent\), " + NUM + r" s of processor time \(#4328\)$")
+BUDGET_NOTE = re.compile(r"drafts gate budget on \S+, judging bash (\S+): (" + NUM + r") s of the ([0-9]+) second budget \([0-9]+ percent\), " + NUM + r" s of processor time"
+                         r"(?:; yardstick ([0-9]+) wall samples (" + LIST + r"|" + NUM + r"|none), at (" + NUM + r") s a sample on the personal MacBook, so (?:[0-9]+|no) percent of the budget there)? \(#4328\)$")
+# Any budget note at all, so one BUDGET_NOTE cannot read is a fault named on that run, never a row
+# that is silently missing from it.
+BUDGET_ANY = re.compile(r"drafts gate budget on \S+, judging bash (\S+):|drafts gate budget on ")
 LONG_NOTE = re.compile(r"long lines \(#4427\): sh_binds_outside (" + NUM + r") s against " + NUM + r" s cutting and asking(?:, limit (" + NUM + r") s)?; sh_binds (" + NUM + r") s against " + NUM + r" s searching(?:, limit (" + NUM + r") s)?(?:; .*)?$")
 
 # THE ONE RULE (#4370, #4619). Every row is read the way #3863 first read the cold one: each run's
@@ -133,13 +142,18 @@ ROOM_PERCENT = 5
 # once in 2,000 windows of nine, the rate the cold row's line below was set at: there a margin of 20
 # percent would cry wolf. Most of these rows are held to a fixed share over a reference gate run
 # beside them (#4054), or over the call a shortcut stands in for, so their share sits near one over
-# that headroom by construction. Each but suite-cold (whose line is explained below) is the mean of
-# the middles of the windows of nine that share no run plus 3.29 of their standard deviations, over
+# that headroom by construction. three-lessons, one-lesson and short-budget have the mean of the
+# middles of the windows of nine that share no run plus 3.29 of their standard deviations, over
 # the 93 runs that proved main's trees from
 # 2026-12-06 to 2026-12-10, leaving out the 28 of 2026-12-09 between midnight and 17:30 UTC, when
 # main's cold row was red over a rise in every reference row that was then cut. On those 93 the
-# middles of nine reached three-lessons 0.906, one-lesson 0.808, short-budget 0.806 and the budget
-# row 0.736 (its five windows scatter the most, sd 0.065); in the rise, 0.940, 0.857, 0.838 and 0.782.
+# middles of nine reached three-lessons 0.906, one-lesson 0.808 and short-budget 0.806; in the
+# rise, 0.940, 0.857 and 0.838. suite-cold's and suite-live's lines are explained below.
+# THE BUDGET ROW'S LINE IS NOT FITTED. The row was wall seconds of the budget, with nothing to
+# divide them by, and its readings ran from 0.488 to 1.769 of the budget over main's nine runs to
+# 2026-12-13 on runner speed and load alone. Since #4991 a run's note carries a yardstick timed
+# beside the judgement, and the row is read against it, so its line can be fitted once nine runs
+# of main carry one; until then the line is Dan's choice, and a window holds both kinds of reading.
 # The two long lines rows printed a limit from #4370 on, so theirs rest on 18 runs (from the limit
 # the runners suite holds them to) and the scatter a middle of nine has under a normal curve,
 # 1.25 of one run's standard deviation over three: binds middles 0.906 to 0.923 (one run's sd 0.021),
@@ -154,9 +168,7 @@ ROW_LINES = {
     "three-lessons": 0.928,
     "one-lesson": 0.826,
     "short-budget": 0.841,
-    # Not fitted like the others: this row is wall seconds with no yardstick, so its middle of
-    # nine moves with runner speed, and the fitted 0.813 turned main red on that alone. 0.900 holds
-    # until #4991 judges the row against a yardstick and fits its line.
+    # Not fitted: see THE BUDGET ROW'S LINE above.
     "budget-test-pr-review": 0.900,
     "long-lines-binds": 0.944,
     "long-lines-outside": 0.826,
@@ -238,12 +250,45 @@ def figure(case, reading, limit):
     return rec
 
 
+def budget_yardstick(case, wall, budget, count, listed, mac):
+    """The budget row against the yardstick timed beside it (#4991): the judgement's wall seconds
+    over the median sample, held to the budget over the sample's wall seconds on the personal
+    MacBook. A runner twice as slow doubles both, so the share is what the same work would take of
+    the budget on that Mac. A yardstick that cannot place a limit gives the row no limit, so no
+    share, and says why in "fault"."""
+    ys = [] if listed == "none" else [float(x) for x in nums(listed)]
+    fault = ""
+    if int(count) != len(ys):
+        fault = "says %s yardstick samples and lists %d" % (count, len(ys))
+    elif not (ys and statistics.median(ys) > 0 and float(mac) > 0):
+        fault = "its median yardstick sample or the MacBook's took no time, so no limit can be placed"
+    if fault:
+        return faulted(case, wall, fault)
+    return figure(case, "%.3f" % (float(wall) / statistics.median(ys)), "%.3f" % (float(budget) / float(mac)))
+
+
+def faulted(case, reading, fault):
+    """A record with no limit, so no share, carrying why: shares exits 4 on a run holding one."""
+    rec = figure(case, reading, "-")
+    rec["fault"] = "%s: %s" % (case, fault)
+    return rec
+
+
 def other_suites(raw):
     """The records of a note another drafts gate suite prints (#4370); none when it is not one."""
     m = BUDGET_NOTE.search(raw.rstrip())
     if m:
         name = os.path.basename(m.group(1))
-        return [figure("budget-" + (name[:-3] if name.endswith(".sh") else name), m.group(2), m.group(3))]
+        case = "budget-" + (name[:-3] if name.endswith(".sh") else name)
+        if m.group(4) is None:
+            # A note from before #4991: wall seconds of the budget, read as they always were.
+            return [figure(case, m.group(2), m.group(3))]
+        return [budget_yardstick(case, *m.group(2, 3, 4, 5, 6))]
+    m = BUDGET_ANY.search(raw)
+    if m:
+        name = os.path.basename(m.group(1) or "")
+        case = "budget-" + (name[:-3] if name.endswith(".sh") else name) if name else "budget"
+        return [faulted(case, "-", "this budget note cannot be read: ..." + raw.rstrip()[-160:])]
     m = LONG_NOTE.search(raw.rstrip())
     if m:
         return [figure("long-lines-outside", m.group(1), m.group(2)), figure("long-lines-binds", m.group(3), m.group(4))]
@@ -501,6 +546,9 @@ def run_shares(text, name):
         if r["unfilled"]:
             out[case] = ("unfilled", r["held"])
             continue
+        if r.get("fault"):
+            print("%s: %s, so it has no share" % (name, r["fault"]), file=sys.stderr)
+            continue
         try:
             limit, first = float(r["ceiling"] or "x"), float((r["readings"] or ["x"])[0])
         except ValueError:
@@ -522,7 +570,9 @@ def shares(path):
         return 1
     for case in sorted(got):
         print("%s\t%s\t%s" % (case, got[case][0], got[case][1]))
-    return 0
+    # A record the reader could not place a limit for (#4991) fails the run's reading, so the walk
+    # over main's runs names it rather than reading the run as one with a row fewer.
+    return 4 if any(r.get("fault") for r in run_records(text)) else 0
 
 
 def line(case, held):
