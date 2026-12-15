@@ -1322,6 +1322,63 @@ one string, 512 files of a pattern, 8 script files, 256 quoted paths of one scri
 a link).
 `hooks/test-payload-write-gate-script-string.sh` holds the cases, on stand in files.
 
+What is only text is decided in one table (#5081). A command holds text it only writes, words the
+shell runs nothing from and no program is handed as a command, and several of the gate's readings
+(`READINGS`) take such text for a write when it looks like one: the reading of every line as shell
+(a line that starts with `mkdir`, or holds a redirect), the reading of a quoted payload path in a
+script that writes, and the reading of a command string a script hands to a shell. A kind of text
+narrowed for one reading alone is still refused by the others, so the same harmless string is
+refused by each reading in turn. So the gate holds one table, `TEXT_KINDS`,
+and every reading takes its text from it (`as_read`): a kind of text is one row, blanked for the
+readings the row names, and nothing else narrows what a reading sees. Each row loosens the gate,
+so each is a decision of Dan made on its own terms, and where a row's terms do not hold or cannot
+be read the command is read as it always was. Its rows:
+
+- The single quoted arguments of a plain `printf` or `echo` (#3152, #3184), unchanged.
+- A heredoc body only `cat` or `tee` copies into a named file (#2722, #2789), unchanged.
+- The inside of a longer string of an inline Python script (#5081). Only when all of this holds.
+  The call is that script and nothing else: any number of `cd` commands, then `python3`,
+  `python` or `python3.N` by that bare name as the last command, not piped, not in the background,
+  not in brackets or a substitution, and not run inside a payload folder. Nothing may follow the
+  script, a command that only reads the edited file included: whether such a follow on counts as
+  running nothing is still open. The shell expands nothing in the script: it is a heredoc body
+  whose end marker is quoted, or the one
+  word after `-c` in single quotes from end to end, with no other word, option, setting or
+  redirection. Python's own `tokenize` says where the strings are, the script parses, and it
+  names no character coding of its own. The script's code, its strings set aside, holds none of
+  the names by which a script ordinarily runs a command, runs code from a string, makes a shell
+  value real or reaches a name made as it runs (a bare `compile`, `run`, `call`, `expandvars`,
+  `getattr`, `globals`, `get_type_hints`, any name written with two underscores each side and
+  the rest of `SCRIPT_RUNS`; `system`, `popen`, `subprocess`, `exec`, `eval`, `spawn`, `fork`,
+  `breakpoint`, `frame`, `builtin`, `globals` or `locals` anywhere in a name), and no name with a
+  letter outside ASCII, which Python may fold into one of them. It imports only modules of a short list (`SCRIPT_MODULES`: `re`, `os`,
+  `sys`, `json`, `pathlib` and the like), each under its own name and before its first other
+  line, so it imports no module it wrote itself. A string the script fills in as it runs (an f
+  string) is code. Where the script writes is written out: each place handed to `open(`, to a
+  path object or to a function of `os`, `shutil`, `io` or `tempfile` is a whole word in quotes, a
+  name set only to such words, or made from those by a path object or a function of those
+  modules, and a path object that writes, moves, links or removes is one made that way
+  (`script_places_known`). Each of those modules is reached by its own name, never through
+  another (`glob.os`). A place cut out of a string, read from JSON or the environment, or taken
+  from a loop or a search of the folders keeps the old reading, and so does a script run inside
+  a payload folder. And the string is a longer string: with the space
+  and one pair of quotes around it set aside it still holds a space, a line break or a quote.
+
+So a string that is, whole, one word is never text: `p = "$RA/payload/x"` and
+`open('payload/LESSONS.md', 'w')` are refused as before, and so is the first word of `open(`,
+either word of a link, the command that follows a shell and its `-c` in a list, and a longer
+string that itself holds such a call to `open(`. A script that cuts its place out of a string,
+reads it from JSON, takes it from a loop or builds it from the environment keeps the old reading,
+so a path that sits in a longer string cannot become a file the script opens without being read.
+Whether a script writes at all is still asked of its whole text, strings included. The names are
+lists, and no proof: a script written to get round them can run a command, as one written to get
+round the reading of paths always could (`"pay" + "load/x"`). A node, perl, ruby or php script,
+a script the shell expands (an unquoted end marker, `-c` in double quotes), a Python file written
+and then run, and a heredoc a shell runs are all read as before.
+`hooks/test-payload-write-gate-text-table.sh` holds each case let through beside a twin that
+stays refused, on stand in files, and asks the table of the gate as it runs: with a row taken
+out, that row's text is read again by every reading.
+
 A command is judged whole when a quoted word of it holds a separator (#4417). The gate cuts a
 command into segments at every `&&`, `||`, `;`, `|` and line break, quoted or not, and judges each
 segment by its first word and the words after it. So `sed -i 's|a|b|g' payload/x` was a `sed` with
