@@ -9261,6 +9261,10 @@ for reference; L6 was reviewed and deliberately not adopted.
   SHORT: A plan shipped with its own audit unresolved is read as THE plan, so file the correction as a gating issue alongside the phase issues.
 
 ## Cross-system reliability
+- **L926. Rerunning a CI deploy run deploys that run's own commit, not the branch's newest, so a rerun after a later deploy succeeded rolls production back; to retry a deploy, dispatch a fresh run on the branch instead.**
+  (claude-config#5210, 2026-12-15)
+  NO CHECK: a hook can hold it but is not built yet, filed as claude-config#5210
+  SHORT: A deploy rerun deploys that run's OLD commit, so rerunning one a later deploy superseded rolls production back: dispatch a fresh run instead.
 - **L924. A handler whose action is only right before a moment (a call, a deadline) must check that moment when its event arrives late, because a replayed backlog acts after it.**
   (bidspoke#5320, 2026-12-14)
   NO CHECK: whether an action is time bound is a domain fact no static check can read
