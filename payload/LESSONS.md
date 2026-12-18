@@ -7807,6 +7807,10 @@ for reference; L6 was reviewed and deliberately not adopted.
   SHORT: Join a time to its AM or PM, and a figure to its unit, with a non-breaking space, or a narrow column wraps the suffix alone.
 
 ## External systems
+- **L938. A hand write to one field of a record in a system with automation can change fields it never names, and field history tracks only some of them, so snapshot the whole record and every synced copy before the write and compare them after.**
+  (slate#6382, 2026-12-18)
+  NO CHECK: connector writes go through MCP tools whose record state no hook reads before and after
+  SHORT: A hand write to one field can fire automation that changes others: snapshot the whole record and its synced copies before, and compare after.
 - **L932. CI that pulls container images anonymously from Docker Hub fails when Hub refuses the runner; pull from a mirror with no sign-in and scan for it.**
   (slate#6278, 2026-12-16)
   NO CHECK: the one guard that holds it is in a private work repository this public file cannot name
