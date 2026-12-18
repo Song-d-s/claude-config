@@ -3354,6 +3354,9 @@ for reference; L6 was reviewed and deliberately not adopted.
   SHORT: Judge a stored artifact by the rules it was written under: a new requirement fails every older one, and a restore gated on it refuses good data.
 
 ## Honest failure
+- **L937. A script that runs only when it is the entry point must compare the REAL paths of the invoked file and of itself, because under a linked folder a plain resolved path differs and the script exits 0 having done nothing.** (bidspoke#5610, 2026-12-18)
+  NO CHECK: each project writes its own entry test, so no one shared scan can read them all
+  SHORT: A script that runs only as the entry point compares the REAL paths of argv[1] and itself, or a linked folder makes it exit 0 doing nothing.
 - **L934. A post meant for one person that tags them in a channel reaches them only if they are a member, and Slack accepts it either way, so check membership first or send it as a DM.** (slate#6317, 2026-12-17)
   NO CHECK: each project posts to Slack through its own code, so no one check can see a tag
   SHORT: A tag in a Slack channel reaches only members and posts fine either way, so check the person is in it or DM them.
